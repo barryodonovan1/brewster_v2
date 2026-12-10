@@ -321,7 +321,7 @@ class Priors:
         ]
 
         self.count_nonuniform = sum(
-            gastype in ('N', 'I') for gastype in self.gastype_values
+            gastype in ('N', 'I', 'S') for gastype in self.gastype_values
         )
 
         if self.samplemode == 'mcmc':
@@ -403,6 +403,8 @@ class Priors:
 
             if self.gastype_values[i] in ('N', 'I'):
                 self.gaspara += [f"p_ref_{gas}",f"alpha_{gas}"]
+            elif self.gastype_values[i] == 'S':
+                self.gaspara += [f"p_ref_{gas}",f"upper_{gas}"]
 
 
     def _build_pt_parameter_list(self):
@@ -482,6 +484,13 @@ class Priors:
             elif name.startswith('alpha'):
                 if prior_spec is None:
                     phi[idx] = cube[idx]
+                else:
+                    phi[idx] = self._apply_prior(cube[idx],prior_spec)
+
+            #upper (step-function profile)
+            elif name.startswith('upper_'):
+                if prior_spec is None:
+                    phi[idx] = cube[idx] * 12.0 - 12.0
                 else:
                     phi[idx] = self._apply_prior(cube[idx],prior_spec)
 
@@ -858,6 +867,19 @@ class Priors:
                                 profile_function = gas_nonuniform.non_uniform_gas_inverted
                             gas_profile[gas_profile_index, :] = profile_function(
                                 self.args_instance.press, P_gas, t_gas, gas_alpha
+                            )
+                        else:
+                            gas_profile[gas_profile_index, :] = -30
+                        gas_profile_index += 1
+                    elif gastype == "S":
+                        P_gas = getattr(self.params_instance, f"p_ref_{gas_keys[i]}")
+                        logf_deep = getattr(self.params_instance, gas_keys[i])
+                        logf_upper = getattr(self.params_instance, f"upper_{gas_keys[i]}")
+                        # transition inside the grid, and the gas is depleted (not enhanced) above it
+                        if (np.log10(self.args_instance.press[0]) <= P_gas <= np.log10(self.args_instance.press[-1])
+                                and logf_upper < logf_deep):
+                            gas_profile[gas_profile_index, :] = gas_nonuniform.step_gas(
+                                self.args_instance.press, P_gas, logf_deep, logf_upper
                             )
                         else:
                             gas_profile[gas_profile_index, :] = -30

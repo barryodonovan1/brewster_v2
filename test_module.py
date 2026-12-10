@@ -413,6 +413,11 @@ def modelspec(theta,re_params,args_instance,gnostics):
                     profile_function = gas_nonuniform.non_uniform_gas_inverted
                 gas_profile = profile_function(press, P_gas, t_gas, gas_alpha)
                 logVMR[i]=gas_profile
+            elif gastype_values[i] == "S":
+                P_gas = getattr(params_instance, "p_ref_%s"%gas_keys[i])
+                logf_deep = getattr(params_instance, gas_keys[i])
+                logf_upper = getattr(params_instance, "upper_%s"%gas_keys[i])
+                logVMR[i] = gas_nonuniform.step_gas(press, P_gas, logf_deep, logf_upper)
 
     # ---- Cloud profiles ----
     # now need to translate cloudparams in to cloud profile even

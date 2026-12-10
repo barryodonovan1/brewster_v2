@@ -86,6 +86,18 @@ def non_uniform_gas_inverted(press, logPt, logft, alpha):
     return gas_f
 
 
+def step_gas(press, logPt, logf_deep, logf_upper):
+    """
+    Step-function gas VMR profile, emulating sequestration of a gas
+    by cloud formation (e.g. SiO removed by silicate condensation).
+
+    log10(f(P)) = logf_upper    for P < Pt   (upper atmosphere)
+    log10(f(P)) = logf_deep     for P >= Pt  (deep atmosphere)
+    """
+    press = np.asarray(press)
+    return np.where(press < 10.0**logPt, float(logf_upper), float(logf_deep))
+
+
 def gas_PT_perturbation(press, gas_profile, logP_ref, dp, abun_var):
     """Apply a smooth, box-like perturbation to a log10 H- profile.
 

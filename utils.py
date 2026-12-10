@@ -503,6 +503,8 @@ class Retrieval_params:
         List of gas types, corresponding to the gas names in gaslist. ``N``
         selects the standard non-uniform profile and ``I`` selects the inverted
         non-uniform profile; both use log_abund, p_ref, and alpha parameters.
+        ``S`` selects a step-function profile with log_abund (deep VMR),
+        p_ref and upper (VMR above p_ref) parameters.
     do_fudge : int, optional
         Flag indicating whether to apply tolerance_parameter to the data.
         Enables retrieval of an additional error-inflation term that is added to the observational variance
@@ -677,6 +679,30 @@ class Retrieval_params:
                              'MC_init_dis':['uniform',-5,5],
                              'MC_prior_range':[-5,5],
                              'Multinest_prior':['uniform',-5,5]}    
+                           }}
+
+        elif gastype == 'S':
+
+            dictionary[gasname]={
+                'gastype':gastype,
+                'params':{'log_abund':
+                           {'initialization':None,
+                            'MC_init_dis':['normal',-4.0,0.5],
+                            'MC_prior_range':[-12,0],
+                            'Multinest_prior':['centered_log_abund',-12]},
+
+                           "p_ref":
+                            {'initialization':None,
+                             'MC_init_dis':['normal',-1,0.2],
+                             'MC_prior_range':[-4,2.4],
+                             'Multinest_prior':None
+                            },
+
+                           "upper":
+                            {'initialization':None,
+                             'MC_init_dis':['normal',-5.0,0.5],
+                             'MC_prior_range':[-12,0],
+                             'Multinest_prior':['uniform',-12,0]}
                            }}
         return dictionary
             
@@ -1575,6 +1601,11 @@ def get_all_parametres(dic):
                 gas.append("alpha_%s"%gaslist[i])
                 gas_values.append(dic['gas'][gaslist[i]]['params']['p_ref']['initialization'])
                 gas_values.append(dic['gas'][gaslist[i]]['params']['alpha']['initialization'])    
+            elif gastype_values[i] == 'S':
+                gas.append("p_ref_%s"%gaslist[i])
+                gas.append("upper_%s"%gaslist[i])
+                gas_values.append(dic['gas'][gaslist[i]]['params']['p_ref']['initialization'])
+                gas_values.append(dic['gas'][gaslist[i]]['params']['upper']['initialization'])
 
     # -------------------------------
     # Refinement parameters
@@ -1681,6 +1712,9 @@ def update_dictionary(dic, params_instance):
         if gastype_values[i] in ('N', 'I'):
             dic['gas'][gaslist[i]]['params']['p_ref']['initialization'] = getattr(params_instance, "p_ref_%s"%gaslist[i])
             dic['gas'][gaslist[i]]['params']['alpha']['initialization'] = getattr(params_instance, "alpha_%s"%gaslist[i])
+        elif gastype_values[i] == 'S':
+            dic['gas'][gaslist[i]]['params']['p_ref']['initialization'] = getattr(params_instance, "p_ref_%s"%gaslist[i])
+            dic['gas'][gaslist[i]]['params']['upper']['initialization'] = getattr(params_instance, "upper_%s"%gaslist[i])
 
     # -------------------------------
     # Update refinement parameters
@@ -1825,6 +1859,13 @@ def get_dis_range_priors(dic):
                 mc_ranges[key] = params['alpha'].get('MC_prior_range')
                 mc_init_dis[key] = params['alpha'].get('MC_init_dis')
                 multinest_priors[key] = params['alpha'].get('Multinest_prior')
+
+            # upper (step-function profile)
+            if 'upper' in params:
+                key = f"upper_{gas}"
+                mc_ranges[key] = params['upper'].get('MC_prior_range')
+                mc_init_dis[key] = params['upper'].get('MC_init_dis')
+                multinest_priors[key] = params['upper'].get('Multinest_prior')
 
     # ---------------------------------
     # Refinement parameters
